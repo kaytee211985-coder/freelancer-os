@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Freelancer OS</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Freelancer OS</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#142238;--line:#2a3b54;--gold:#e7b95e;--muted:#9aabc0}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef4fb;font:15px system-ui}header{padding:18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b1220}main{max-width:900px;margin:auto;padding:16px}.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat b{display:block;font-size:24px}.muted,label{color:var(--muted)}button{background:var(--gold);border:0;border-radius:9px;padding:10px 13px;font-weight:700;margin:4px 4px 4px 0}button.secondary{background:#263951;color:#fff}input,textarea,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:#0b1728;color:#fff;margin:5px 0 12px}nav{display:flex;gap:6px;overflow:auto}nav button{white-space:nowrap}.hidden{display:none!important}.item{border-top:1px solid var(--line);padding:12px 0}.notice{background:#20334b;padding:10px;border-radius:9px;margin:10px 0;font-size:13px}@media(min-width:650px){.grid{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <header><b>FREELANCER OS</b><div class="muted">CopyCraft Studio · AI-assisted freelance operations</div></header><main>
-<section id="auth" class="panel"><h2>Workspace sign in</h2><label>Email</label><input id="email" type="email" placeholder="you@example.com"><label>Password</label><input id="password" type="password" placeholder="At least 8 characters"><button id="signin">Sign in</button><button id="signup" class="secondary">Create account</button><p id="authmsg" class="muted"></p></section>
+<section id="auth" class="panel"><h2>Workspace sign in</h2><label>Email</label><input id="email" type="email" placeholder="you@example.com"><label>Password</label><input id="password" type="password" placeholder="At least 8 characters"><button type="button" id="signin">Sign in</button><button type="button" id="signup" class="secondary">Create account</button><p id="authmsg" class="muted"></p></section>
 <section id="app" class="hidden"><div class="grid"><div class="stat">Open leads<b id="nleads">0</b></div><div class="stat">Draft proposals<b id="nprops">0</b></div><div class="stat">Active projects<b id="nprojects">0</b></div><div class="stat">Income<b id="income">$0</b></div></div>
 <nav><button data-tab="overview">Overview</button><button class="secondary" data-tab="leads">Leads</button><button class="secondary" data-tab="proposals">Proposals</button><button class="secondary" data-tab="projects">Projects</button><button class="secondary" data-tab="settings">Settings</button><button id="logout" class="secondary">Sign out</button></nav>
 <section id="overview" class="panel"><h2>Operations overview</h2><p>Manage leads, prepare proposals, track delivery and revenue.</p><div class="notice">Freelancer.com discovery and automated bidding remain disabled until you receive express written authorization. Proposal drafts are never submitted automatically.</div></section>
@@ -14,13 +14,35 @@
 <section id="settings" class="panel hidden"><h2>Settings & AI</h2><label>Brand</label><input id="brand" value="CopyCraft Studio"><label>Minimum budget</label><input id="minbudget" type="number" value="25"><button id="savesettings">Save settings</button><p class="muted">AI provider credentials are stored only in Supabase Edge Function secrets, never in this website.</p><button id="testai" class="secondary">Test AI connection</button><p id="airesult"></p></section></section>
 </main><script>
 const URL="https://mobyrvrdrsjepsmsqfof.supabase.co", KEY="sb_publishable_z9HRVekmkW9-uKbwplzWuw_UmcSDfG_";
-const db=window.supabase.createClient(URL,KEY),$=id=>document.getElementById(id);let user=null;
+const $=id=>document.getElementById(id);let user=null;
+if(!window.supabase?.createClient){$("authmsg").textContent="The login library did not load. Refresh this page or try another browser/network.";throw new Error("Supabase JavaScript library failed to load");}
+const db=window.supabase.createClient(URL,KEY);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(n||0));
 function show(){ $("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user)refresh()}
 async function sync(){let {data}=await db.auth.getSession();user=data.session?.user||null;show()}
-$("signin").onclick=async()=>{let {error}=await db.auth.signInWithPassword({email:$("email").value,password:$("password").value});$("authmsg").textContent=error?.message||"Signed in.";await sync()};
-$("signup").onclick=async()=>{let {error}=await db.auth.signUp({email:$("email").value,password:$("password").value});$("authmsg").textContent=error?.message||"Account created. Check email if confirmation is enabled."};
+async function runAuth(mode){
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password){$("authmsg").textContent="Enter your email and password first.";return;}
+ if(mode==="signup"&&password.length<8){$("authmsg").textContent="Use a password with at least 8 characters.";return;}
+ const btn=$(mode);btn.disabled=true;btn.textContent=mode==="signup"?"Creating account…":"Signing in…";
+ $("authmsg").textContent="Connecting to Supabase…";
+ try{
+  const result=mode==="signup"
+   ? await db.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("?")[0].split("#")[0]}})
+   : await db.auth.signInWithPassword({email,password});
+  if(result.error) throw result.error;
+  if(mode==="signup"&&!result.data.session){
+   $("authmsg").textContent="Signup request accepted. Check your inbox (and spam folder) and confirm your email, then return here and sign in.";
+  }else{
+   $("authmsg").textContent=mode==="signup"?"Account created and signed in.":"Signed in.";
+   await sync();
+  }
+ }catch(e){$("authmsg").textContent="Could not "+(mode==="signup"?"create account: ":"sign in: ")+(e?.message||String(e));}
+ finally{btn.disabled=false;btn.textContent=mode==="signup"?"Create account":"Sign in";}
+}
+$("signin").onclick=()=>runAuth("signin");
+$("signup").onclick=()=>runAuth("signup");
 $("logout").onclick=async()=>{await db.auth.signOut();user=null;show()};db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;show()});
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{["overview","leads","proposals","projects","settings"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("secondary",x!==b))});
 async function refresh(){await Promise.all([loadLeads(),loadProposals(),loadProjects(),stats()])}
