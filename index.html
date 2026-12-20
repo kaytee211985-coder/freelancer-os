@@ -16,13 +16,48 @@
 (async()=>{
 const URL="https://mobyrvrdrsjepsmsqfof.supabase.co", KEY="sb_publishable_z9HRVekmkW9-uKbwplzWuw_UmcSDfG_";
 const $=id=>document.getElementById(id);let user=null;
-if(!window.supabase?.createClient){
- const sources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2","https://esm.sh/@supabase/supabase-js@2"];
- let loaded=false;
- for(const src of sources){try{await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error("SDK load failed"));document.head.appendChild(s)});if(window.supabase?.createClient){loaded=true;break}}catch(e){}}
- if(!loaded){$("authmsg").textContent="Could not load the Supabase login library. Check your connection or try Chrome.";return;}
+// Small first-party Supabase REST client: no third-party JavaScript CDN required.
+const authStore="freelancer_os_session";
+let session=null;try{session=JSON.parse(localStorage.getItem(authStore)||"null")}catch(e){}
+const listeners=[];
+const apiHeaders=(token)=>({"apikey":KEY,"Authorization":"Bearer "+(token||KEY),"Content-Type":"application/json"});
+async function request(path,opts={},token=session?.access_token){
+ const res=await fetch(URL+path,{...opts,headers:{...apiHeaders(token),...(opts.headers||{})}});
+ const raw=await res.text();let data=null;try{data=raw?JSON.parse(raw):null}catch(e){data=raw}
+ if(!res.ok)throw new Error(data?.msg||data?.message||data?.error_description||data?.error||raw||("HTTP "+res.status));
+ return {data,headers:res.headers};
 }
-const db=window.supabase.createClient(URL,KEY);
+function saveSession(s){session=s||null;if(session)localStorage.setItem(authStore,JSON.stringify(session));else localStorage.removeItem(authStore);listeners.forEach(fn=>fn("SIGNED_IN",session));}
+const auth={
+ async signUp({email,password,options={}}){try{const r=await request("/auth/v1/signup",{method:"POST",body:JSON.stringify({email,password,data:options.data||{},gotrue_meta_security:{},})},KEY);if(r.data?.access_token)saveSession(r.data);return {data:{user:r.data?.user||r.data,session:r.data?.access_token?r.data:null},error:null}}catch(error){return {data:{user:null,session:null},error}}},
+ async signInWithPassword({email,password}){try{const r=await request("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})},KEY);saveSession(r.data);return {data:{user:r.data.user,session:r.data},error:null}}catch(error){return {data:{user:null,session:null},error}}},
+ async getSession(){return {data:{session}}},
+ async signOut(){try{if(session?.access_token)await request("/auth/v1/logout",{method:"POST"},session.access_token)}catch(e){}saveSession(null);return {error:null}},
+ onAuthStateChange(fn){listeners.push(fn);return {data:{subscription:{unsubscribe(){const i=listeners.indexOf(fn);if(i>=0)listeners.splice(i,1)}}}}}
+};
+class Query{
+ constructor(table){this.table=table;this.method="GET";this.params=new URLSearchParams();this.body=null;this.returning=false;this.head=false;this.one=false;this.countMode=false;this.conflict=null}
+ select(cols="*"){this.params.set("select",cols);if(this.method!=="GET")this.returning=true;return this}
+ insert(row){this.method="POST";this.body=row;return this}
+ upsert(row){this.method="POST";this.body=row;this.params.set("on_conflict","user_id");this.conflict=true;return this}
+ eq(col,val){this.params.append(col,"eq."+val);return this}
+ order(col,{ascending=true}={}){this.params.set("order",col+"."+(ascending?"asc":"desc"));return this}
+ limit(n){this.params.set("limit",String(n));return this}
+ single(){this.one=true;return this}
+ then(resolve,reject){return this.execute().then(resolve,reject)}
+ async execute(){try{
+  const headers={};let method=this.method;
+  if(this.returning)headers.Prefer="return=representation";
+  if(this.conflict)headers.Prefer=(headers.Prefer?headers.Prefer+",":"")+"resolution=merge-duplicates";
+  if(this.countMode)headers.Prefer="count=exact";
+  if(this.one)headers.Accept="application/vnd.pgrst.object+json";
+  if(this.head){method="HEAD";headers.Prefer="count=exact";}
+  const qs=this.params.toString();const r=await request("/rest/v1/"+encodeURIComponent(this.table)+(qs?"?"+qs:""),{method,headers,body:this.body?JSON.stringify(this.body):undefined},session?.access_token);
+  const range=r.headers.get("content-range");const count=range&&range.includes("/")?Number(range.split("/")[1]):null;
+  return {data:this.head?null:r.data,error:null,count};
+ }catch(error){return {data:null,error,count:null}}}
+}
+const db={auth,from(table){return {select(cols="*",opts={}){const q=new Query(table);q.select(cols);if(opts.count)q.countMode=true;if(opts.head)q.head=true;return q},insert(row){return new Query(table).insert(row)},upsert(row){return new Query(table).upsert(row)}}}};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(n||0));
 function show(){ $("auth").classList.toggle("hidden",!!user);$("app").classList.toggle("hidden",!user);if(user)refresh()}
