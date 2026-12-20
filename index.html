@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Freelancer OS</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2'"></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Freelancer OS</title>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#142238;--line:#2a3b54;--gold:#e7b95e;--muted:#9aabc0}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#eef4fb;font:15px system-ui}header{padding:18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b1220}main{max-width:900px;margin:auto;padding:16px}.panel,.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat b{display:block;font-size:24px}.muted,label{color:var(--muted)}button{background:var(--gold);border:0;border-radius:9px;padding:10px 13px;font-weight:700;margin:4px 4px 4px 0}button.secondary{background:#263951;color:#fff}input,textarea,select{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:#0b1728;color:#fff;margin:5px 0 12px}nav{display:flex;gap:6px;overflow:auto}nav button{white-space:nowrap}.hidden{display:none!important}.item{border-top:1px solid var(--line);padding:12px 0}.notice{background:#20334b;padding:10px;border-radius:9px;margin:10px 0;font-size:13px}@media(min-width:650px){.grid{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
@@ -13,9 +13,15 @@
 <section id="projects" class="panel hidden"><h2>Projects</h2><button id="addproject">Add project</button><div id="projectform" class="hidden"><label>Project title</label><input id="ptitle"><label>Client</label><input id="pclient"><label>Contract amount</label><input id="pamount" type="number"><label>Scope</label><textarea id="pscope"></textarea><button id="saveproject">Save project</button></div><div id="projectlist"></div></section>
 <section id="settings" class="panel hidden"><h2>Settings & AI</h2><label>Brand</label><input id="brand" value="CopyCraft Studio"><label>Minimum budget</label><input id="minbudget" type="number" value="25"><button id="savesettings">Save settings</button><p class="muted">AI provider credentials are stored only in Supabase Edge Function secrets, never in this website.</p><button id="testai" class="secondary">Test AI connection</button><p id="airesult"></p></section></section>
 </main><script>
+(async()=>{
 const URL="https://mobyrvrdrsjepsmsqfof.supabase.co", KEY="sb_publishable_z9HRVekmkW9-uKbwplzWuw_UmcSDfG_";
 const $=id=>document.getElementById(id);let user=null;
-if(!window.supabase?.createClient){$("authmsg").textContent="The login library did not load. Refresh this page or try another browser/network.";throw new Error("Supabase JavaScript library failed to load");}
+if(!window.supabase?.createClient){
+ const sources=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2","https://esm.sh/@supabase/supabase-js@2"];
+ let loaded=false;
+ for(const src of sources){try{await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error("SDK load failed"));document.head.appendChild(s)});if(window.supabase?.createClient){loaded=true;break}}catch(e){}}
+ if(!loaded){$("authmsg").textContent="Could not load the Supabase login library. Check your connection or try Chrome.";return;}
+}
 const db=window.supabase.createClient(URL,KEY);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(n||0));
@@ -40,7 +46,7 @@ window.runAuth=async function(mode){
   }
  }catch(e){$("authmsg").textContent="Could not "+(mode==="signup"?"create account: ":"sign in: ")+(e?.message||String(e));}
  finally{btn.disabled=false;btn.textContent=mode==="signup"?"Create account":"Sign in";}
-}
+};
 $("signin").onclick=()=>window.runAuth("signin");
 $("signup").onclick=()=>window.runAuth("signup");
 $("logout").onclick=async()=>{await db.auth.signOut();user=null;show()};db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;show()});
@@ -58,4 +64,5 @@ window.draftProposal=async id=>{try{let {data,error}=await db.from("freelance_le
 $("savesettings").onclick=async()=>{let {error}=await db.from("automation_settings").upsert({user_id:user.id,brand_name:$("brand").value,min_budget:+$("minbudget").value||25,service_scope:"broad",autonomous_mode:"full",freelancer_authorized:false,api_access_approved:false,automated_bidding_enabled:false});alert(error?.message||"Settings saved.")};
 $("testai").onclick=async()=>{try{await ai("summarize_project",{project_scope:"Connection test",milestones:[],risks:[]});$("airesult").textContent="AI connection successful."}catch(e){$("airesult").textContent=e.message}};
 sync();
+})();
 </script></body></html>
