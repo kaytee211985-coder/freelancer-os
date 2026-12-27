@@ -133,31 +133,8 @@ async function loadProjects(){
  const rows=data||[];
  $("projectlist").innerHTML=error?esc(error.message):rows.map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p>'+esc(x.client_name||"")+' · '+money(x.contract_amount)+'</p><p>'+esc(x.scope||"")+'</p><span class="muted">'+esc(x.status)+'</span></div>').join("")||"No projects yet.";
  const select=$("kickoffproject");if(select){const selected=select.value;select.innerHTML='<option value="">Choose an accepted project</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' — '+esc(x.client_name||"Client")+'</option>').join("");if(rows.some(x=>x.id===selected))select.value=selected;}
+ const dselect=$("dproject");if(dselect){const selected=dselect.value;dselect.innerHTML='<option value="">Choose an accepted project</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' — '+esc(x.client_name||"Client")+'</option>').join("");if(rows.some(x=>x.id===selected))dselect.value=selected;}
 }
-$("kickoffproject").onchange=async()=>{
- const id=$("kickoffproject").value;$("kickoffmessage").textContent="";
- if(!id){$("kickoffscope").value="";$("kickoffamount").value="";$("kickoffstart").value="";$("kickoffdue").value="";return;}
- const {data,error}=await db.from("freelance_projects").select("*").eq("id",id).limit(1);
- if(error||!data?.[0]){$("kickoffmessage").textContent=error?.message||"Project not found.";return;}
- const p=data[0];$("kickoffscope").value=p.scope||"";$("kickoffamount").value=p.contract_amount??"";
- $("kickoffstart").value=p.start_at?new Date(p.start_at).toISOString().slice(0,10):"";
- $("kickoffdue").value=p.due_at?new Date(p.due_at).toISOString().slice(0,10):"";
-};
-$("savekickoff").onclick=async()=>{
- const id=$("kickoffproject").value,scope=$("kickoffscope").value.trim(),amount=$("kickoffamount").value;
- if(!id){$("kickoffmessage").textContent="Choose an accepted project first.";return;}
- if(!scope){$("kickoffmessage").textContent="Enter the final agreed scope / client brief.";return;}
- if(amount===""||!Number.isFinite(Number(amount))||Number(amount)<0){$("kickoffmessage").textContent="Enter the agreed contract amount.";return;}
- const values={scope,contract_amount:Number(amount),updated_at:new Date().toISOString()};
- const start=$("kickoffstart").value,due=$("kickoffdue").value;
- if(start)values.start_at=new Date(start+"T12:00:00").toISOString();
- if(due)values.due_at=new Date(due+"T12:00:00").toISOString();
- if(start&&due&&new Date(due)<new Date(start)){$("kickoffmessage").textContent="Due date cannot be earlier than start date.";return;}
- const btn=$("savekickoff");btn.disabled=true;$("kickoffmessage").textContent="Saving…";
- try{const result=await patchRow("freelance_projects",id,values);if(!result?.length)throw Error("No project row was updated. Check access and try again.");$("kickoffmessage").textContent="Kickoff details saved. Dates were recorded only where you entered them.";await Promise.all([loadProjects(),stats()]);}
- catch(e){$("kickoffmessage").textContent="Could not save kickoff: "+e.message;}
- finally{btn.disabled=false;}
-};
 async function loadClients(){const {data,error}=await db.from("clients").select("*").order("created_at",{ascending:false}).limit(100);$("clientlist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.name)+'</b><p class="muted">'+esc(x.company||"")+(x.email?" · "+esc(x.email):"")+"</p><span class=\"muted\">"+esc(x.status)+"</span></div>").join("")||"No accepted clients yet.";}
 
 $("addlead").onclick=()=>$("leadform").classList.toggle("hidden");$("savelead").onclick=async()=>{let row={title:$("ltitle").value.trim(),description:$("ldesc").value,category:$("lcat").value,budget_min:+$("lmin").value||0,budget_max:+$("lmax").value||0,source:$("lsource").value||"manual",source_url:$("lsourceurl").value.trim()||null,status:"new"};if(!row.title)return alert("Enter a title");let {error}=await db.from("freelance_leads").insert(row);if(error)alert(error.message);else{ $("leadform").classList.add("hidden");$("lsourceurl").value="";refresh() }};
@@ -201,9 +178,57 @@ $("inquirylist").addEventListener("click",event=>{
 });
 
 async function patchRow(table,id,values){const r=await request("/rest/v1/"+table+"?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=representation"},body:JSON.stringify(values)},session?.access_token);return r.data}
-async function loadDeliverables(){const {data,error}=await db.from("deliverables").select("*").order("created_at",{ascending:false}).limit(50);$("deliverablelist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p class="muted">Status: '+esc(x.status)+'</p><p>'+esc((x.content||x.requirements||"").slice(0,500))+'</p><button class="secondary" onclick="runDeliverableQA(\''+x.id+'\')">Run quality check</button></div>').join("")||"No deliverables yet."}
+async function loadDeliverables(){
+ const {data,error}=await db.from("deliverables").select("*").order("created_at",{ascending:false}).limit(50);
+ if(error){$("deliverablelist").textContent=error.message;return;}
+ const rows=data||[];
+ const cards=await Promise.all(rows.map(async d=>{
+  let qa=null;const q=await db.from("quality_checks").select("*").eq("deliverable_id",d.id).order("checked_at",{ascending:false}).limit(1);
+  if(!q.error&&q.data&&q.data.length)qa=q.data[0];
+  const qaText=qa?("Latest QA: "+(qa.passed?"PASS":"FAIL")+" · "+(qa.score??"—")+"/100"+(qa.issues&&qa.issues.length?" · "+qa.issues.join("; "):"")):"No quality check recorded yet.";
+  const locked=d.status==="accepted";
+  return '<div class="item" data-deliverable-card="'+esc(d.id)+'"><b>'+esc(d.title)+'</b><p class="muted">Status: '+esc(d.status)+'</p><p class="muted">'+esc(qaText)+'</p><label>Editable deliverable content</label><textarea rows="10" data-content-id="'+esc(d.id)+'" '+(locked?'readonly':'')+'>'+esc(d.content||"")+'</textarea><p class="muted">Requirements: '+esc(d.requirements||"")+'</p><div class="grid"><button class="secondary" data-deliverable-action="save" data-id="'+esc(d.id)+'" '+(locked?'disabled':'')+'>Save edits for re-check</button><button class="secondary" data-deliverable-action="qa" data-id="'+esc(d.id)+'" '+(locked?'disabled':'')+'>Run quality check</button></div><div class="grid"><button class="secondary" data-deliverable-action="deliver" data-id="'+esc(d.id)+'" '+(d.status!=="ready"?'disabled':'')+'>Record sent to client</button><button class="secondary" data-deliverable-action="accept" data-id="'+esc(d.id)+'" '+(d.status!=="delivered"?'disabled':'')+'>Record client approval</button></div></div>';
+ }));
+ $("deliverablelist").innerHTML=cards.join("")||"No deliverables yet.";
+}
 $("createdeliverable").onclick=async()=>{const projectId=$("dproject").value,title=$("dtitle").value.trim(),requirements=$("drequirements").value.trim(),msg=$("dmessage");if(!projectId||!title||!requirements){msg.textContent="Choose a project and enter a title and requirements.";return}const btn=$("createdeliverable");btn.disabled=true;msg.textContent="Creating deliverable…";try{const {data:project,error:pe}=await db.from("freelance_projects").select("*").eq("id",projectId).single();if(pe)throw pe;const {data:created,error}=await db.from("deliverables").insert({project_id:projectId,title,requirements,status:"generating"}).select("*").single();if(error)throw error;const output=await ai("generate_deliverable",{title,requirements,project:{title:project.title,scope:project.scope,client_name:project.client_name}} ,created.id);const content=output.content||output.deliverable||"";await patchRow("deliverables",created.id,{content,status:"qa_pending"});msg.textContent="Deliverable generated. Running quality check…";await runDeliverableQA(created.id);$("dtitle").value="";$("drequirements").value="";}catch(e){msg.textContent="Could not generate: "+e.message}finally{btn.disabled=false;await loadDeliverables();}}
-window.runDeliverableQA=async id=>{const msg=$("dmessage");try{const {data:d,error}=await db.from("deliverables").select("*").eq("id",id).single();if(error)throw error;const out=await ai("quality_check",{title:d.title,requirements:d.requirements,content:d.content},id);const passed=out.passed===true;const score=Math.max(0,Math.min(100,Number(out.score)||0));const checks=out.checks&&typeof out.checks==="object"?out.checks:{};const issues=Array.isArray(out.issues)?out.issues.map(String):[];const {error:qe}=await db.from("quality_checks").insert({deliverable_id:id,passed,score,checks,issues});if(qe)throw qe;await patchRow("deliverables",id,{status:passed?"ready":"revision_needed"});msg.textContent="Quality check complete: "+(passed?"PASS":"REVISION NEEDED")+" · "+score+"/100"+(issues.length?" · "+issues.join("; "):"");await loadDeliverables();}catch(e){msg.textContent="Quality check failed: "+e.message}}
+window.runDeliverableQA=async id=>{
+ const msg=$("dmessage");try{
+  const {data:d,error}=await db.from("deliverables").select("*").eq("id",id).single();if(error)throw error;
+  if(d.status==="accepted")throw Error("This deliverable has already been accepted and is locked.");
+  const out=await ai("quality_check",{title:d.title,requirements:d.requirements,content:d.content},id);
+  const passed=out.passed===true,score=Math.max(0,Math.min(100,Number(out.score)||0));
+  const checks=out.checks&&typeof out.checks==="object"?out.checks:{},issues=Array.isArray(out.issues)?out.issues.map(String):[];
+  const {error:qe}=await db.from("quality_checks").insert({deliverable_id:id,passed,score,checks,issues});if(qe)throw qe;
+  const updated=await patchRow("deliverables",id,{status:passed?"ready":"revision_needed",updated_at:new Date().toISOString()});if(!updated||!updated.length)throw Error("Quality result saved, but deliverable status was not updated.");
+  msg.textContent="Quality check: "+(passed?"PASS":"REVISION NEEDED")+" · "+score+"/100"+(issues.length?" · "+issues.join("; "):"");
+ }catch(e){msg.textContent="Quality check failed: "+e.message}finally{await loadDeliverables();}
+};
+window.saveDeliverableEdits=async id=>{
+ const field=document.querySelector('textarea[data-content-id="'+id+'"]');if(!field)return;
+ const content=field.value.trim();if(!content){$("dmessage").textContent="Deliverable content cannot be empty.";return;}
+ try{const updated=await patchRow("deliverables",id,{content,status:"qa_pending",updated_at:new Date().toISOString()});if(!updated||!updated.length)throw Error("No deliverable row was updated.");$("dmessage").textContent="Edits saved. Run a fresh quality check before delivery.";await loadDeliverables();}
+ catch(e){$("dmessage").textContent="Could not save edits: "+e.message}
+};
+window.recordDeliverableSent=async id=>{
+ if(!confirm("Confirm you have actually sent this deliverable to the client? This only records the event; it does not send anything."))return;
+ try{const {data:d,error}=await db.from("deliverables").select("*").eq("id",id).single();if(error)throw error;if(d.status!=="ready")throw Error("Only a deliverable that passed its latest quality check can be marked sent.");const updated=await patchRow("deliverables",id,{status:"delivered",updated_at:new Date().toISOString()});if(!updated||!updated.length)throw Error("Delivery status was not updated.");$("dmessage").textContent="Recorded as sent. Awaiting client approval.";await loadDeliverables();}
+ catch(e){$("dmessage").textContent="Could not record delivery: "+e.message}
+};
+window.recordDeliverableAcceptance=async id=>{
+ if(!confirm("Confirm the client has explicitly approved this delivered work? This records approval only."))return;
+ try{const {data:d,error}=await db.from("deliverables").select("*").eq("id",id).single();if(error)throw error;if(d.status!=="delivered"&&d.status!=="accepted")throw Error("Only work already recorded as delivered can be accepted.");if(d.status!=="accepted"){const updated=await patchRow("deliverables",id,{status:"accepted",updated_at:new Date().toISOString()});if(!updated||!updated.length)throw Error("Client approval was not recorded.");}$("dmessage").textContent="Client approval recorded.";await loadDeliverables();}
+ catch(e){$("dmessage").textContent="Could not record approval: "+e.message}
+};
+$("deliverablelist").addEventListener("click",event=>{
+ const button=event.target.closest("button[data-deliverable-action]");if(!button)return;
+ const id=button.dataset.id,action=button.dataset.deliverableAction;
+ if(action==="save")window.saveDeliverableEdits(id);
+ if(action==="qa")window.runDeliverableQA(id);
+ if(action==="deliver")window.recordDeliverableSent(id);
+ if(action==="accept")window.recordDeliverableAcceptance(id);
+});
+
 
 $("addproject").onclick=()=>$("projectform").classList.toggle("hidden");$("saveproject").onclick=async()=>{let row={title:$("ptitle").value.trim(),client_name:$("pclient").value,contract_amount:+$("pamount").value||0,scope:$("pscope").value,status:"active"};if(!row.title)return alert("Enter a title");let {error}=await db.from("freelance_projects").insert(row);if(error)alert(error.message);else{ $("projectform").classList.add("hidden");refresh() }};
 async function marketplaceOps(action,payload={}){const {data:{session}}=await db.auth.getSession();const res=await fetch(URL+"/functions/v1/marketplace-ops",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action,...payload})});const out=await res.json();if(!res.ok)throw Error(out.error||"Marketplace operation failed");return out}
