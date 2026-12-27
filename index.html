@@ -107,7 +107,19 @@ async function loadInquiries(){
  target.innerHTML=(data||[]).map(x=>'<div class="item"><b>'+esc(x.name)+'</b> · '+esc(x.service)+'<p class="muted">'+esc(x.email)+(x.company?' · '+esc(x.company):'')+' · '+new Date(x.created_at).toLocaleString()+'</p><p>'+esc(x.message)+'</p><p class="muted">Status: '+esc(x.status)+'</p><button class="secondary" onclick="updateInquiryStatus(\''+x.id+'\',\'reviewing\')">Mark reviewing</button> <button class="secondary" onclick="updateInquiryStatus(\''+x.id+'\',\'replied\')">Mark replied</button> <button class="secondary" onclick="updateInquiryStatus(\''+x.id+'\',\'converted\')">Mark converted</button> <button class="secondary" onclick="updateInquiryStatus(\''+x.id+'\',\'archived\')">Archive</button></div>').join("")||"No website inquiries yet.";
 }
 async function loadLeads(){let {data,error}=await db.from("freelance_leads").select("*").order("discovered_at",{ascending:false}).limit(50);$("leadlist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p class="muted">'+esc(x.category)+' · '+money(x.budget_min)+'–'+money(x.budget_max)+'</p><p>'+esc((x.description||"").slice(0,220))+'</p><button class="secondary" onclick="evaluateLead(\''+x.id+'\')">AI evaluate</button><button class="secondary" onclick="draftProposal(\''+x.id+'\')">Draft proposal</button></div>').join("")||"No leads yet."}
-async function loadProposals(){let {data,error}=await db.from("proposals").select("*").order("created_at",{ascending:false}).limit(50);$("proposallist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p>'+esc(x.body||"")+'</p><span class="muted">'+money(x.bid_amount)+' · '+esc(x.status)+'</span><p><button class="secondary" onclick="queueManualProposal(\\''+x.id+'\\')">Prepare manual submission</button> <button class="secondary" onclick="recordManualSubmission(\\''+x.id+'\\')">Record actual submission</button></p></div>').join("")||"No proposals yet."}
+async function loadProposals(){
+ const {data,error}=await db.from("proposals").select("*").order("created_at",{ascending:false}).limit(50);
+ const target=$("proposallist");
+ if(error){target.textContent=error.message;return}
+ target.innerHTML=(data||[]).map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p>'+esc(x.body||"")+'</p><span class="muted">'+money(x.bid_amount)+' · '+esc(x.status)+'</span><p><button class="secondary" data-proposal-action="queue" data-proposal-id="'+esc(x.id)+'">Prepare manual submission</button> <button class="secondary" data-proposal-action="record" data-proposal-id="'+esc(x.id)+'">Record actual submission</button></p></div>').join("")||"No proposals yet.";
+}
+$("proposallist").addEventListener("click",event=>{
+ const button=event.target.closest("button[data-proposal-action]");
+ if(!button)return;
+ const id=button.dataset.proposalId;
+ if(button.dataset.proposalAction==="queue")window.queueManualProposal(id);
+ if(button.dataset.proposalAction==="record")window.recordManualSubmission(id);
+});
 async function loadProjects(){let {data,error}=await db.from("freelance_projects").select("*").order("created_at",{ascending:false}).limit(50);$("projectlist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p>'+esc(x.client_name||"")+' · '+money(x.contract_amount)+'</p><p>'+esc(x.scope||"")+'</p></div>').join("")||"No projects yet."}
 $("addlead").onclick=()=>$("leadform").classList.toggle("hidden");$("savelead").onclick=async()=>{let row={title:$("ltitle").value.trim(),description:$("ldesc").value,category:$("lcat").value,budget_min:+$("lmin").value||0,budget_max:+$("lmax").value||0,source:$("lsource").value||"manual",source_url:$("lsourceurl").value.trim()||null,status:"new"};if(!row.title)return alert("Enter a title");let {error}=await db.from("freelance_leads").insert(row);if(error)alert(error.message);else{ $("leadform").classList.add("hidden");$("lsourceurl").value="";refresh() }};
 
