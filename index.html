@@ -11,7 +11,13 @@
 <section id="leads" class="panel hidden"><h2>Lead pipeline</h2><button id="addlead">Add lead</button><div id="leadform" class="hidden"><label>Job title</label><input id="ltitle"><label>Description</label><textarea id="ldesc" rows="3"></textarea><label>Marketplace source</label><select id="lsource"><option value="manual">Manual / Other</option><option value="upwork">Upwork (manual import)</option><option value="fiverr">Fiverr (manual import)</option></select><label>Original marketplace listing URL (optional)</label><input id="lsourceurl" type="url" placeholder="Paste the official Upwork or Fiverr listing URL"><label>Category</label><select id="lcat"><option>writing</option><option>design</option><option>development</option><option>marketing</option><option>data</option><option>research</option><option>admin</option><option>other</option></select><div class="grid"><input id="lmin" type="number" placeholder="Minimum budget"><input id="lmax" type="number" placeholder="Maximum budget"></div><button id="savelead">Save lead</button></div><div id="leadlist"></div></section>
 <section id="inquiries" class="panel hidden"><h2>CopyCraft Studio inquiries</h2><p class="muted">New quote requests submitted through the public website appear here. Review them and update their status as you follow up.</p><div id="inquirylist"></div></section>
 <section id="proposals" class="panel hidden"><h2>Proposal drafts</h2><div id="proposallist"></div></section>
-<section id="projects" class="panel hidden"><h2>Projects</h2><button id="addproject">Add project</button><div id="projectform" class="hidden"><label>Project title</label><input id="ptitle"><label>Client</label><input id="pclient"><label>Contract amount</label><input id="pamount" type="number"><label>Scope</label><textarea id="pscope"></textarea><button id="saveproject">Save project</button></div><div id="projectlist"></div></section>
+<section id="projects" class="panel hidden"><h2>Projects</h2><button id="addproject">Add project</button><div id="projectform" class="hidden"><label>Project title</label><input id="ptitle"><label>Client</label><input id="pclient"><label>Contract amount</label><input id="pamount" type="number"><label>Scope</label><textarea id="pscope"></textarea><button id="saveproject">Save project</button></div><div id="projectlist"></div>
+<div class="item"><h3>Project kickoff</h3><p class="muted">Use this after acceptance to confirm the scope, agreed amount, and any dates the client has actually approved.</p>
+<label>Accepted project</label><select id="kickoffproject"><option value="">Choose an accepted project</option></select>
+<label>Confirmed scope / client brief</label><textarea id="kickoffscope" rows="5" placeholder="Record the final agreed deliverables, requirements, and exclusions"></textarea>
+<label>Agreed contract amount (USD)</label><input id="kickoffamount" type="number" min="0" step="0.01">
+<div class="grid"><div><label>Agreed start date (optional)</label><input id="kickoffstart" type="date"></div><div><label>Agreed due date (optional)</label><input id="kickoffdue" type="date"></div></div>
+<button id="savekickoff">Save kickoff details</button><p id="kickoffmessage" class="muted"></p></div></section>
 <section id="clients" class="panel hidden"><h2>Clients</h2><p class="muted">Only prospects whose proposals have been accepted appear here.</p><div id="clientlist"></div></section>
 <section id="deliverables" class="panel hidden"><h2>Deliverables & quality control</h2><p class="muted">Generate work from a project brief, then run an AI quality check before marking it ready.</p><label>Project</label><select id="dproject"><option value="">Choose a project</option></select><label>Deliverable title</label><input id="dtitle" placeholder="e.g. Five ecommerce product descriptions"><label>Requirements / client brief</label><textarea id="drequirements" rows="4" placeholder="Paste the agreed scope and requirements"></textarea><button id="createdeliverable">Generate deliverable</button><p id="dmessage" class="muted"></p><div id="deliverablelist"></div></section>
 <section id="marketplaces" class="panel hidden"><h2>Marketplace network</h2><p class="muted">All listed marketplaces share one lead pipeline. Automated discovery, bidding and payments stay OFF until the platform authorization and integration have been verified.</p><div id="marketplacegrid"></div></section>
@@ -122,7 +128,36 @@ $("proposallist").addEventListener("click",event=>{
  if(button.dataset.proposalAction==="record")window.recordManualSubmission(id);
  if(button.dataset.proposalAction==="accepted")window.recordClientAcceptance(id);
 });
-async function loadProjects(){let {data,error}=await db.from("freelance_projects").select("*").order("created_at",{ascending:false}).limit(50);$("projectlist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p>'+esc(x.client_name||"")+' · '+money(x.contract_amount)+'</p><p>'+esc(x.scope||"")+'</p></div>').join("")||"No projects yet."}
+async function loadProjects(){
+ const {data,error}=await db.from("freelance_projects").select("*").order("created_at",{ascending:false}).limit(50);
+ const rows=data||[];
+ $("projectlist").innerHTML=error?esc(error.message):rows.map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p>'+esc(x.client_name||"")+' · '+money(x.contract_amount)+'</p><p>'+esc(x.scope||"")+'</p><span class="muted">'+esc(x.status)+'</span></div>').join("")||"No projects yet.";
+ const select=$("kickoffproject");if(select){const selected=select.value;select.innerHTML='<option value="">Choose an accepted project</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' — '+esc(x.client_name||"Client")+'</option>').join("");if(rows.some(x=>x.id===selected))select.value=selected;}
+}
+$("kickoffproject").onchange=async()=>{
+ const id=$("kickoffproject").value;$("kickoffmessage").textContent="";
+ if(!id){$("kickoffscope").value="";$("kickoffamount").value="";$("kickoffstart").value="";$("kickoffdue").value="";return;}
+ const {data,error}=await db.from("freelance_projects").select("*").eq("id",id).limit(1);
+ if(error||!data?.[0]){$("kickoffmessage").textContent=error?.message||"Project not found.";return;}
+ const p=data[0];$("kickoffscope").value=p.scope||"";$("kickoffamount").value=p.contract_amount??"";
+ $("kickoffstart").value=p.start_at?new Date(p.start_at).toISOString().slice(0,10):"";
+ $("kickoffdue").value=p.due_at?new Date(p.due_at).toISOString().slice(0,10):"";
+};
+$("savekickoff").onclick=async()=>{
+ const id=$("kickoffproject").value,scope=$("kickoffscope").value.trim(),amount=$("kickoffamount").value;
+ if(!id){$("kickoffmessage").textContent="Choose an accepted project first.";return;}
+ if(!scope){$("kickoffmessage").textContent="Enter the final agreed scope / client brief.";return;}
+ if(amount===""||!Number.isFinite(Number(amount))||Number(amount)<0){$("kickoffmessage").textContent="Enter the agreed contract amount.";return;}
+ const values={scope,contract_amount:Number(amount),updated_at:new Date().toISOString()};
+ const start=$("kickoffstart").value,due=$("kickoffdue").value;
+ if(start)values.start_at=new Date(start+"T12:00:00").toISOString();
+ if(due)values.due_at=new Date(due+"T12:00:00").toISOString();
+ if(start&&due&&new Date(due)<new Date(start)){$("kickoffmessage").textContent="Due date cannot be earlier than start date.";return;}
+ const btn=$("savekickoff");btn.disabled=true;$("kickoffmessage").textContent="Saving…";
+ try{const result=await patchRow("freelance_projects",id,values);if(!result?.length)throw Error("No project row was updated. Check access and try again.");$("kickoffmessage").textContent="Kickoff details saved. Dates were recorded only where you entered them.";await Promise.all([loadProjects(),stats()]);}
+ catch(e){$("kickoffmessage").textContent="Could not save kickoff: "+e.message;}
+ finally{btn.disabled=false;}
+};
 async function loadClients(){const {data,error}=await db.from("clients").select("*").order("created_at",{ascending:false}).limit(100);$("clientlist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.name)+'</b><p class="muted">'+esc(x.company||"")+(x.email?" · "+esc(x.email):"")+"</p><span class=\"muted\">"+esc(x.status)+"</span></div>").join("")||"No accepted clients yet.";}
 
 $("addlead").onclick=()=>$("leadform").classList.toggle("hidden");$("savelead").onclick=async()=>{let row={title:$("ltitle").value.trim(),description:$("ldesc").value,category:$("lcat").value,budget_min:+$("lmin").value||0,budget_max:+$("lmax").value||0,source:$("lsource").value||"manual",source_url:$("lsourceurl").value.trim()||null,status:"new"};if(!row.title)return alert("Enter a title");let {error}=await db.from("freelance_leads").insert(row);if(error)alert(error.message);else{ $("leadform").classList.add("hidden");$("lsourceurl").value="";refresh() }};
