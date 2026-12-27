@@ -88,7 +88,7 @@ window.runAuth=async function(mode){
 $("signin").onclick=()=>window.runAuth("signin");
 $("signup").onclick=()=>window.runAuth("signup");
 $("logout").onclick=async()=>{await db.auth.signOut();user=null;show()};db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;show()});
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{["overview","inquiries","leads","proposals","projects","deliverables","marketplaces","settings"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("secondary",x!==b))});
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{["overview","inquiries","leads","proposals","projects","deliverables","marketplaces","settings"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("secondary",x!==b));if(b.dataset.tab==="inquiries")loadInquiries()});
 async function refresh(){await Promise.all([loadInquiries(),loadLeads(),loadProposals(),loadProjects(),loadMarketplaces(),stats()])}
 async function stats(){let [l,p,j,r]=await Promise.all([db.from("freelance_leads").select("id",{count:"exact",head:true}),db.from("proposals").select("id",{count:"exact",head:true}),db.from("freelance_projects").select("id",{count:"exact",head:true}),db.from("revenue_ledger").select("amount").eq("entry_type","income")]);$("nleads").textContent=l.count??"—";$("nprops").textContent=p.count??"—";$("nprojects").textContent=j.count??"—";$("income").textContent=money((r.data||[]).reduce((s,x)=>s+Number(x.amount),0))}
 async function loadMarketplaces(){
