@@ -6,7 +6,7 @@
 <header><b>FREELANCER OS</b><div class="muted">CopyCraft Studio · AI-assisted freelance operations</div></header><main>
 <section id="auth" class="panel"><h2>Workspace sign in</h2><label>Email</label><input id="email" type="email" placeholder="you@example.com"><label>Password</label><input id="password" type="password" placeholder="At least 8 characters"><button type="button" id="signin" onclick="if(window.runAuth){window.runAuth('signin')}else{document.getElementById('authmsg').textContent='Page scripts did not initialize. Refresh, then try again.'}">Sign in</button><button type="button" id="signup" class="secondary" onclick="if(window.runAuth){window.runAuth('signup')}else{document.getElementById('authmsg').textContent='Page scripts did not initialize. Refresh, then try again.'}">Create account</button><p id="authmsg" class="muted"></p></section>
 <section id="app" class="hidden"><div class="grid"><div class="stat">Open leads<b id="nleads">0</b></div><div class="stat">Draft proposals<b id="nprops">0</b></div><div class="stat">Active projects<b id="nprojects">0</b></div><div class="stat">Income<b id="income">$0</b></div></div>
-<nav><button data-tab="overview">Overview</button><button class="secondary" data-tab="inquiries">Client inquiries</button><button class="secondary" data-tab="leads">Leads</button><button class="secondary" data-tab="proposals">Proposals</button><button class="secondary" data-tab="projects">Projects</button><button class="secondary" data-tab="clients">Clients</button><button class="secondary" data-tab="deliverables">Deliverables</button><button class="secondary" data-tab="marketplaces">Marketplaces</button><button class="secondary" data-tab="settings">Settings</button><button id="logout" class="secondary">Sign out</button></nav>
+<nav><button data-tab="overview">Overview</button><button class="secondary" data-tab="inquiries">Client inquiries</button><button class="secondary" data-tab="leads">Leads</button><button class="secondary" data-tab="proposals">Proposals</button><button class="secondary" data-tab="projects">Projects</button><button class="secondary" data-tab="clients">Clients</button><button class="secondary" data-tab="invoices">Invoices & payments</button><button class="secondary" data-tab="deliverables">Deliverables</button><button class="secondary" data-tab="marketplaces">Marketplaces</button><button class="secondary" data-tab="settings">Settings</button><button id="logout" class="secondary">Sign out</button></nav>
 <section id="overview" class="panel"><h2>Operations overview</h2><p>Manage leads, prepare proposals, track delivery and revenue.</p><div class="notice"><b>Marketplace compliance is enforced:</b> Import jobs manually from the official Upwork or Fiverr interface. No scraping, bots, page-reading extensions, automated messages, or automated submissions. AI can evaluate and draft; you review and submit each proposal yourself. Contracts, deadlines, pricing exceptions, and scope changes require your approval.</div></section>
 <section id="leads" class="panel hidden"><h2>Lead pipeline</h2><button id="addlead">Add lead</button><div id="leadform" class="hidden"><label>Job title</label><input id="ltitle"><label>Description</label><textarea id="ldesc" rows="3"></textarea><label>Marketplace source</label><select id="lsource"><option value="manual">Manual / Other</option><option value="upwork">Upwork (manual import)</option><option value="fiverr">Fiverr (manual import)</option></select><label>Original marketplace listing URL (optional)</label><input id="lsourceurl" type="url" placeholder="Paste the official Upwork or Fiverr listing URL"><label>Category</label><select id="lcat"><option>writing</option><option>design</option><option>development</option><option>marketing</option><option>data</option><option>research</option><option>admin</option><option>other</option></select><div class="grid"><input id="lmin" type="number" placeholder="Minimum budget"><input id="lmax" type="number" placeholder="Maximum budget"></div><button id="savelead">Save lead</button></div><div id="leadlist"></div></section>
 <section id="inquiries" class="panel hidden"><h2>CopyCraft Studio inquiries</h2><p class="muted">New quote requests submitted through the public website appear here. Review them and update their status as you follow up.</p><div id="inquirylist"></div></section>
@@ -19,6 +19,9 @@
 <div class="grid"><div><label>Agreed start date (optional)</label><input id="kickoffstart" type="date"></div><div><label>Agreed due date (optional)</label><input id="kickoffdue" type="date"></div></div>
 <button id="savekickoff">Save kickoff details</button><p id="kickoffmessage" class="muted"></p></div></section>
 <section id="clients" class="panel hidden"><h2>Clients</h2><p class="muted">Only prospects whose proposals have been accepted appear here.</p><div id="clientlist"></div></section>
+<section id="invoices" class="panel hidden"><h2>Invoices & payments</h2><p class="muted">Accepted projects with an agreed contract amount automatically receive a draft invoice. Review and approve before sending. Payments you record are automatically reconciled to the revenue ledger.</p>
+<div class="item"><h3>Create an additional invoice</h3><label>Accepted client project</label><select id="invoiceproject"><option value="">Choose a project</option></select><label>Invoice description</label><textarea id="invoicedescription" rows="3" placeholder="Describe the agreed work or milestone"></textarea><label>Amount</label><input id="invoiceamount" type="number" min="0.01" step="0.01" placeholder="0.00"><div class="grid"><div><label>Currency</label><select id="invoicecurrency"><option value="USD">USD</option><option value="CAD">CAD</option><option value="GBP">GBP</option><option value="EUR">EUR</option><option value="AUD">AUD</option></select></div><div><label>Issue date</label><input id="invoiceissuedate" type="date"></div></div><label>Due date (only if agreed)</label><input id="invoiceduedate" type="date"><label>Notes (optional)</label><textarea id="invoicenotes" rows="2"></textarea><button id="createinvoice">Create draft invoice</button><p id="invoicemessage" class="muted"></p></div>
+<div id="invoicelist"></div></section>
 <section id="deliverables" class="panel hidden"><h2>Deliverables & quality control</h2><p class="muted">Generate work from a project brief, then run an AI quality check before marking it ready.</p><label>Project</label><select id="dproject"><option value="">Choose a project</option></select><label>Deliverable title</label><input id="dtitle" placeholder="e.g. Five ecommerce product descriptions"><label>Requirements / client brief</label><textarea id="drequirements" rows="4" placeholder="Paste the agreed scope and requirements"></textarea><button id="createdeliverable">Generate deliverable</button><p id="dmessage" class="muted"></p><div id="deliverablelist"></div></section>
 <section id="marketplaces" class="panel hidden"><h2>Marketplace network</h2><p class="muted">All listed marketplaces share one lead pipeline. Automated discovery, bidding and payments stay OFF until the platform authorization and integration have been verified.</p><div id="marketplacegrid"></div></section>
 <section id="settings" class="panel hidden"><h2>Settings & AI</h2><label>Brand</label><input id="brand" value="CopyCraft Studio"><label>Minimum budget</label><input id="minbudget" type="number" value="25"><button id="savesettings">Save settings</button><p class="muted">AI provider credentials are stored only in Supabase Edge Function secrets, never in this website.</p><button id="testai" class="secondary">Test AI connection</button><p id="airesult"></p></section></section>
@@ -95,8 +98,8 @@ window.runAuth=async function(mode){
 $("signin").onclick=()=>window.runAuth("signin");
 $("signup").onclick=()=>window.runAuth("signup");
 $("logout").onclick=async()=>{await db.auth.signOut();user=null;show()};db.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;show()});
-document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{["overview","inquiries","leads","proposals","projects","clients","deliverables","marketplaces","settings"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("secondary",x!==b));if(b.dataset.tab==="inquiries")loadInquiries();if(b.dataset.tab==="clients")loadClients();if(b.dataset.tab==="deliverables")loadDeliverables()});
-async function refresh(){await Promise.all([loadInquiries(),loadLeads(),loadProposals(),loadProjects(),loadClients(),loadDeliverables(),loadMarketplaces(),stats()])}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{["overview","inquiries","leads","proposals","projects","clients","invoices","deliverables","marketplaces","settings"].forEach(t=>$(t).classList.toggle("hidden",t!==b.dataset.tab));document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("secondary",x!==b));if(b.dataset.tab==="inquiries")loadInquiries();if(b.dataset.tab==="clients")loadClients();if(b.dataset.tab==="deliverables")loadDeliverables();if(b.dataset.tab==="invoices")loadInvoices()});
+async function refresh(){await Promise.all([loadInquiries(),loadLeads(),loadProposals(),loadProjects(),loadClients(),loadInvoices(),loadDeliverables(),loadMarketplaces(),stats()])}
 async function stats(){let [l,p,j,r]=await Promise.all([db.from("freelance_leads").select("id",{count:"exact",head:true}),db.from("proposals").select("id",{count:"exact",head:true}),db.from("freelance_projects").select("id",{count:"exact",head:true}),db.from("revenue_ledger").select("amount").eq("entry_type","income")]);$("nleads").textContent=l.count??"—";$("nprops").textContent=p.count??"—";$("nprojects").textContent=j.count??"—";$("income").textContent=money((r.data||[]).reduce((s,x)=>s+Number(x.amount),0))}
 async function loadMarketplaces(){
  const {data,error}=await db.from("marketplace_catalog").select("*").order("category",{ascending:true}).limit(50);
@@ -134,7 +137,115 @@ async function loadProjects(){
  $("projectlist").innerHTML=error?esc(error.message):rows.map(x=>'<div class="item"><b>'+esc(x.title)+'</b><p>'+esc(x.client_name||"")+' · '+money(x.contract_amount)+'</p><p>'+esc(x.scope||"")+'</p><span class="muted">'+esc(x.status)+'</span></div>').join("")||"No projects yet.";
  const select=$("kickoffproject");if(select){const selected=select.value;select.innerHTML='<option value="">Choose an accepted project</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' — '+esc(x.client_name||"Client")+'</option>').join("");if(rows.some(x=>x.id===selected))select.value=selected;}
  const dselect=$("dproject");if(dselect){const selected=dselect.value;dselect.innerHTML='<option value="">Choose an accepted project</option>'+rows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' — '+esc(x.client_name||"Client")+'</option>').join("");if(rows.some(x=>x.id===selected))dselect.value=selected;}
+ const iselect=$("invoiceproject");if(iselect){const selected=iselect.value;const eligible=rows.filter(x=>x.client_id);iselect.innerHTML='<option value="">Choose a client project</option>'+eligible.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+' — '+esc(x.client_name||"Client")+'</option>').join("");if(eligible.some(x=>x.id===selected))iselect.value=selected;}
 }
+
+function invoiceMoney(n,currency="USD"){return new Intl.NumberFormat("en-US",{style:"currency",currency,minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(n||0))}
+async function loadInvoices(){
+ const target=$("invoicelist");if(!target)return;
+ const [ir,pr,cr]=await Promise.all([
+  db.from("invoices").select("*").order("created_at",{ascending:false}).limit(100),
+  db.from("payments").select("*").order("received_date",{ascending:false}).limit(500),
+  db.from("clients").select("id,name,email").limit(200)
+ ]);
+ if(ir.error){target.textContent="Could not load invoices: "+ir.error.message;return}
+ const invoices=ir.data||[],payments=pr.data||[],clients=cr.data||[];
+ const clientMap=new Map(clients.map(c=>[c.id,c]));
+ target.innerHTML=invoices.map(inv=>{
+  const paid=payments.filter(p=>p.invoice_id===inv.id).reduce((sum,p)=>sum+Number(p.amount),0);
+  const balance=Math.max(0,Number(inv.total_amount)-paid),client=clientMap.get(inv.client_id)||{};
+  const overdue=inv.due_date&&inv.due_date<new Date().toISOString().slice(0,10)&&balance>0&&["sent","partially_paid","overdue"].includes(inv.status);
+  const state=overdue?"OVERDUE":String(inv.status||"draft").toUpperCase();
+  const paymentRows=payments.filter(p=>p.invoice_id===inv.id).map(p=>'<div class="muted">'+esc(p.received_date)+' · '+invoiceMoney(p.amount,p.currency)+' · '+esc(p.payment_method)+(p.reference?' · Ref '+esc(p.reference):'')+'</div>').join("");
+  const canPay=["sent","partially_paid","overdue"].includes(inv.status)&&balance>0;
+  const canRemind=canPay;
+  const reminderApproved=inv.last_reminder_approved_at&&(!inv.last_reminder_sent_at||inv.last_reminder_approved_at>inv.last_reminder_sent_at);
+  let actions="";
+  if(inv.status==="draft")actions+='<button data-invoice-action="approve" data-id="'+esc(inv.id)+'">Approve invoice for sending</button>';
+  if(inv.status==="approved")actions+='<button class="secondary" data-invoice-action="email" data-id="'+esc(inv.id)+'">Open approved invoice email</button><button data-invoice-action="sent" data-id="'+esc(inv.id)+'">Confirm invoice was sent</button>';
+  if(inv.status==="draft"||inv.status==="approved")actions+='<button class="secondary" data-invoice-action="void" data-id="'+esc(inv.id)+'">Void draft</button>';
+  if(canRemind&&!reminderApproved)actions+='<button class="secondary" data-invoice-action="approve-reminder" data-id="'+esc(inv.id)+'">Approve payment reminder</button>';
+  if(canRemind&&reminderApproved)actions+='<button class="secondary" data-invoice-action="reminder-email" data-id="'+esc(inv.id)+'">Open approved reminder email</button><button data-invoice-action="reminder-sent" data-id="'+esc(inv.id)+'">Confirm reminder was sent</button>';
+  const paymentForm=canPay?'<div class="notice"><b>Record received payment</b><label>Amount received (remaining '+invoiceMoney(balance,inv.currency)+')</label><input type="number" min="0.01" max="'+balance.toFixed(2)+'" step="0.01" data-payment-amount="'+esc(inv.id)+'" placeholder="0.00"><label>Received date</label><input type="date" data-payment-date="'+esc(inv.id)+'" value="'+new Date().toISOString().slice(0,10)+'"><label>Method</label><select data-payment-method="'+esc(inv.id)+'"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option><option value="stripe">Stripe</option><option value="cash">Cash</option><option value="marketplace">Marketplace</option><option value="other">Other</option></select><label>Transaction/reference (optional but recommended)</label><input data-payment-reference="'+esc(inv.id)+'" placeholder="Transaction ID"><button data-invoice-action="payment" data-id="'+esc(inv.id)+'">Record payment received</button></div>':'';
+  return '<div class="item" data-invoice-card="'+esc(inv.id)+'"><b>'+esc(inv.invoice_number)+'</b> · '+esc(client.name||"Client")+'<p>'+esc(inv.description)+'</p><p class="muted">Project invoice · Issued '+esc(inv.issue_date)+(inv.due_date?' · Due '+esc(inv.due_date):' · No due date set')+'</p><p><b>'+invoiceMoney(inv.total_amount,inv.currency)+'</b> · Paid '+invoiceMoney(paid,inv.currency)+' · Balance <b>'+invoiceMoney(balance,inv.currency)+'</b></p><p class="muted">Status: '+state+'</p>'+ (inv.notes?'<p class="muted">Notes: '+esc(inv.notes)+'</p>':'')+(paymentRows?'<div class="notice"><b>Payment history</b>'+paymentRows+'</div>':'')+'<div>'+actions+'</div>'+paymentForm+'</div>';
+ }).join("")||"No invoices yet. An accepted project with a contract amount will generate a draft automatically.";
+ if(pr.error)target.insertAdjacentHTML("afterbegin",'<p class="muted">Payment history could not be loaded: '+esc(pr.error.message)+'</p>');
+}
+$("invoiceproject").addEventListener("change",async()=>{
+ const id=$("invoiceproject").value;if(!id)return;
+ const {data,error}=await db.from("freelance_projects").select("*").eq("id",id).single();
+ if(error)return;
+ $("invoicedescription").value=data.scope||data.title||"";
+ $("invoiceamount").value=data.contract_amount||"";
+ $("invoicecurrency").value=data.currency||"USD";
+});
+$("createinvoice").onclick=async()=>{
+ const projectId=$("invoiceproject").value,description=$("invoicedescription").value.trim(),amount=Number($("invoiceamount").value),issue=$("invoiceissuedate").value||new Date().toISOString().slice(0,10),due=$("invoiceduedate").value||null,msg=$("invoicemessage");
+ if(!projectId||!description||!Number.isFinite(amount)||amount<=0){msg.textContent="Choose a client project, enter a description, and enter an amount greater than zero.";return}
+ if(due&&due<issue){msg.textContent="Due date cannot be earlier than the issue date.";return}
+ const btn=$("createinvoice");btn.disabled=true;msg.textContent="Creating draft invoice…";
+ try{
+  const {data:project,error:pe}=await db.from("freelance_projects").select("*").eq("id",projectId).single();if(pe)throw pe;
+  if(!project.client_id)throw Error("This project is not linked to an accepted client.");
+  const {data:created,error}=await db.from("invoices").insert({client_id:project.client_id,project_id:project.id,description,total_amount:amount,currency:$("invoicecurrency").value,issue_date:issue,due_date:due,notes:$("invoicenotes").value.trim()||null,status:"draft"}).select("*").single();
+  if(error)throw error;
+  msg.textContent="Draft invoice "+created.invoice_number+" created. Review it below and approve before sending.";
+  await loadInvoices();await stats();
+ }catch(e){msg.textContent="Could not create invoice: "+e.message}
+ finally{btn.disabled=false}
+};
+function openInvoiceEmail(inv,client,reminder,paid,balance){
+ const subject=reminder?"Payment reminder — "+inv.invoice_number:"Invoice "+inv.invoice_number+" — CopyCraft Studio";
+ const body=reminder?
+ "Hi "+(client.name||"there")+",\n\nJust a friendly reminder that invoice "+inv.invoice_number+" has an outstanding balance of "+invoiceMoney(balance,inv.currency)+". The original invoice total was "+invoiceMoney(inv.total_amount,inv.currency)+", with "+invoiceMoney(paid,inv.currency)+" received.\n"+(inv.due_date?"The agreed due date was "+inv.due_date+".\n":"")+"Please let me know if you have any questions.\n\nThank you,\nCopyCraft Studio":
+ "Hi "+(client.name||"there")+",\n\nPlease find the details for invoice "+inv.invoice_number+" from CopyCraft Studio.\n\nDescription: "+inv.description+"\nAmount: "+invoiceMoney(inv.total_amount,inv.currency)+"\nIssue date: "+inv.issue_date+"\n"+(inv.due_date?"Due date: "+inv.due_date+"\n":"")+"\nPlease let me know if you have any questions.\n\nThank you,\nCopyCraft Studio";
+ const url="mailto:"+encodeURIComponent(client.email||"")+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+ if(!client.email){alert("This client has no email address saved. Add their email to the client record before preparing the email.");return}
+ window.location.href=url;
+}
+$("invoicelist").addEventListener("click",async event=>{
+ const b=event.target.closest("button[data-invoice-action]");if(!b)return;
+ const id=b.dataset.id,action=b.dataset.invoiceAction;
+ try{
+  const {data:inv,error}=await db.from("invoices").select("*").eq("id",id).single();if(error)throw error;
+  const {data:payments,error:payError}=await db.from("payments").select("*").eq("invoice_id",id);if(payError)throw payError;
+  const paid=(payments||[]).reduce((n,p)=>n+Number(p.amount),0),balance=Math.max(0,Number(inv.total_amount)-paid);
+  const {data:client,error:clientError}=await db.from("clients").select("*").eq("id",inv.client_id).single();if(clientError)throw clientError;
+  if(action==="approve"){
+   if(inv.status!=="draft")throw Error("Only draft invoices can be approved.");
+   if(!confirm("Approve this invoice for sending? This does not send it."))return;
+   const updated=await patchRow("invoices",id,{status:"approved",send_approved_at:new Date().toISOString()});if(!updated?.length)throw Error("Invoice approval was not saved.");
+  }else if(action==="email"){
+   if(inv.status!=="approved"||!inv.send_approved_at)throw Error("Approve the invoice before preparing its email.");
+   openInvoiceEmail(inv,client,false,paid,balance);return;
+  }else if(action==="sent"){
+   if(inv.status!=="approved"||!confirm("Confirm you have actually sent this invoice to the client? Freelancer OS will only record the sent status."))return;
+   const updated=await patchRow("invoices",id,{status:"sent",sent_at:new Date().toISOString()});if(!updated?.length)throw Error("Sent status was not saved.");
+  }else if(action==="void"){
+   if(!["draft","approved"].includes(inv.status)||!confirm("Void this unsent invoice?"))return;
+   const updated=await patchRow("invoices",id,{status:"void"});if(!updated?.length)throw Error("Invoice was not voided.");
+  }else if(action==="approve-reminder"){
+   if(!["sent","partially_paid","overdue"].includes(inv.status)||balance<=0)throw Error("There is no outstanding sent invoice balance.");
+   if(!confirm("Approve preparing a payment reminder? It will not be sent automatically."))return;
+   const updated=await patchRow("invoices",id,{last_reminder_approved_at:new Date().toISOString()});if(!updated?.length)throw Error("Reminder approval was not saved.");
+  }else if(action==="reminder-email"){
+   if(!inv.last_reminder_approved_at|| (inv.last_reminder_sent_at&&inv.last_reminder_sent_at>=inv.last_reminder_approved_at))throw Error("Approve a new reminder first.");
+   openInvoiceEmail(inv,client,true,paid,balance);return;
+  }else if(action==="reminder-sent"){
+   if(!inv.last_reminder_approved_at|| (inv.last_reminder_sent_at&&inv.last_reminder_sent_at>=inv.last_reminder_approved_at))throw Error("Approve a new reminder first.");
+   if(!confirm("Confirm you have actually sent the approved reminder?"))return;
+   const updated=await patchRow("invoices",id,{last_reminder_sent_at:new Date().toISOString()});if(!updated?.length)throw Error("Reminder sent status was not saved.");
+  }else if(action==="payment"){
+   if(!["sent","partially_paid","overdue"].includes(inv.status))throw Error("Only sent invoices can receive payment.");
+   const amount=Number(document.querySelector('[data-payment-amount="'+id+'"]').value),date=document.querySelector('[data-payment-date="'+id+'"]').value||new Date().toISOString().slice(0,10),method=document.querySelector('[data-payment-method="'+id+'"]').value,reference=document.querySelector('[data-payment-reference="'+id+'"]').value.trim()||null;
+   if(!Number.isFinite(amount)||amount<=0||amount>balance+0.00001)throw Error("Enter a payment greater than zero and no more than the outstanding balance.");
+   if(!confirm("Confirm that "+invoiceMoney(amount,inv.currency)+" has actually been received? This records it as revenue."))return;
+   const {error}=await db.from("payments").insert({invoice_id:id,amount,currency:inv.currency,received_date:date,payment_method:method,reference});
+   if(error)throw error;
+  }
+  await Promise.all([loadInvoices(),stats()]);
+ }catch(e){alert("Invoice action failed: "+e.message);await loadInvoices()}
+});
 async function loadClients(){const {data,error}=await db.from("clients").select("*").order("created_at",{ascending:false}).limit(100);$("clientlist").innerHTML=error?esc(error.message):(data||[]).map(x=>'<div class="item"><b>'+esc(x.name)+'</b><p class="muted">'+esc(x.company||"")+(x.email?" · "+esc(x.email):"")+"</p><span class=\"muted\">"+esc(x.status)+"</span></div>").join("")||"No accepted clients yet.";}
 
 $("addlead").onclick=()=>$("leadform").classList.toggle("hidden");$("savelead").onclick=async()=>{let row={title:$("ltitle").value.trim(),description:$("ldesc").value,category:$("lcat").value,budget_min:+$("lmin").value||0,budget_max:+$("lmax").value||0,source:$("lsource").value||"manual",source_url:$("lsourceurl").value.trim()||null,status:"new"};if(!row.title)return alert("Enter a title");let {error}=await db.from("freelance_leads").insert(row);if(error)alert(error.message);else{ $("leadform").classList.add("hidden");$("lsourceurl").value="";refresh() }};
@@ -240,6 +351,7 @@ window.evaluateLead=async id=>{try{let {data,error}=await db.from("freelance_lea
 window.draftProposal=async id=>{try{let {data,error}=await db.from("freelance_leads").select("*").eq("id",id).single();if(error)throw error;let o=await ai("draft_proposal",data,id);let {error:e}=await db.from("proposals").insert({lead_id:id,title:o.title||data.title,body:o.proposal||"",bid_amount:o.bid_amount||data.budget_min||0,delivery_days:o.delivery_days||7,status:"awaiting_authorization",submission_mode:"manual"});if(e)throw e;await loadProposals();alert("Draft saved. Not submitted.")}catch(e){alert(e.message)}};
 $("savesettings").onclick=async()=>{let {error}=await db.from("automation_settings").upsert({user_id:user.id,brand_name:$("brand").value,min_budget:+$("minbudget").value||25,service_scope:"broad",autonomous_mode:"assisted",bidding_mode:"limited",freelancer_authorized:false,api_access_approved:false,automated_bidding_enabled:false});alert(error?.message||"Settings saved.")};
 $("testai").onclick=async()=>{try{await ai("summarize_project",{project_scope:"Connection test",milestones:[],risks:[]});$("airesult").textContent="AI connection successful."}catch(e){$("airesult").textContent=e.message}};
+if($("invoiceissuedate"))$("invoiceissuedate").value=new Date().toISOString().slice(0,10);
 sync();
 })();
 </script></body></html>
