@@ -162,7 +162,7 @@ async function loadInvoices(){
   const canRemind=canPay;
   const reminderApproved=inv.last_reminder_approved_at&&(!inv.last_reminder_sent_at||inv.last_reminder_approved_at>inv.last_reminder_sent_at);
   let actions="";
-  if(inv.status==="draft"&&inv.paypal_invoice_id&&String(inv.paypal_status||"").toUpperCase()==="DRAFT")actions+='<button data-invoice-action="paypal-send" data-id="'+esc(inv.id)+'">Change issue date to today & send now</button>';
+  if(["draft","approved"].includes(inv.status)&&inv.paypal_invoice_id&&String(inv.paypal_status||"").toUpperCase()==="SCHEDULED")actions+='<button data-invoice-action="paypal-send" data-id="'+esc(inv.id)+'">Change issue date to today & send now</button>';
   if(inv.status==="draft"&&!inv.paypal_invoice_id)actions+='<button class="secondary" data-invoice-action="paypal-draft" data-id="'+esc(inv.id)+'">Create PayPal Sandbox draft</button>';
   if(inv.status==="draft")actions+='<button data-invoice-action="approve" data-id="'+esc(inv.id)+'">Approve invoice for sending</button>';
   if(inv.status==="approved")actions+='<button class="secondary" data-invoice-action="email" data-id="'+esc(inv.id)+'">Open approved invoice email</button><button data-invoice-action="sent" data-id="'+esc(inv.id)+'">Confirm invoice was sent</button>';
@@ -215,7 +215,7 @@ $("invoicelist").addEventListener("click",async event=>{
   const paid=(payments||[]).reduce((n,p)=>n+Number(p.amount),0),balance=Math.max(0,Number(inv.total_amount)-paid);
   const {data:client,error:clientError}=await db.from("clients").select("*").eq("id",inv.client_id).single();if(clientError)throw clientError;
   if(action==="paypal-send"){
-   if(inv.status!=="draft"||!inv.paypal_invoice_id||String(inv.paypal_status||"").toUpperCase()!=="DRAFT")throw Error("Only the linked PayPal Sandbox draft can be sent.");
+   if(!["draft","approved"].includes(inv.status)||!inv.paypal_invoice_id||String(inv.paypal_status||"").toUpperCase()!=="SCHEDULED")throw Error("Only the linked scheduled PayPal Sandbox invoice can be updated and sent.");
    if(inv.invoice_number!=="INV-20261229-1C61CFEE"||Number(inv.total_amount)!==5||inv.paypal_invoice_id!=="INV2-JDSR-HWGK-CXBW-HUXC")throw Error("This send approval is limited to the exact $5 Sandbox test invoice.");
    if(!confirm("Change the existing $5 Sandbox invoice issue date to today and send it now? This sends the invoice notification to the Sandbox buyer only; no real money will be charged."))return;
    const {data:{session}}=await db.auth.getSession();
