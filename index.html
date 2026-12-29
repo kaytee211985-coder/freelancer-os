@@ -162,6 +162,7 @@ async function loadInvoices(){
   const canRemind=canPay;
   const reminderApproved=inv.last_reminder_approved_at&&(!inv.last_reminder_sent_at||inv.last_reminder_approved_at>inv.last_reminder_sent_at);
   let actions="";
+  if(inv.status==="draft"&&inv.paypal_invoice_id&&String(inv.paypal_status||"").toUpperCase()==="DRAFT")actions+='<button data-invoice-action="paypal-send" data-id="'+esc(inv.id)+'">Send existing PayPal Sandbox invoice</button>';
   if(inv.status==="draft"&&!inv.paypal_invoice_id)actions+='<button class="secondary" data-invoice-action="paypal-draft" data-id="'+esc(inv.id)+'">Create PayPal Sandbox draft</button>';
   if(inv.status==="draft")actions+='<button data-invoice-action="approve" data-id="'+esc(inv.id)+'">Approve invoice for sending</button>';
   if(inv.status==="approved")actions+='<button class="secondary" data-invoice-action="email" data-id="'+esc(inv.id)+'">Open approved invoice email</button><button data-invoice-action="sent" data-id="'+esc(inv.id)+'">Confirm invoice was sent</button>';
@@ -213,7 +214,17 @@ $("invoicelist").addEventListener("click",async event=>{
   const {data:payments,error:payError}=await db.from("payments").select("*").eq("invoice_id",id);if(payError)throw payError;
   const paid=(payments||[]).reduce((n,p)=>n+Number(p.amount),0),balance=Math.max(0,Number(inv.total_amount)-paid);
   const {data:client,error:clientError}=await db.from("clients").select("*").eq("id",inv.client_id).single();if(clientError)throw clientError;
-  if(action==="paypal-draft"){
+  if(action==="paypal-send"){
+   if(inv.status!=="draft"||!inv.paypal_invoice_id||String(inv.paypal_status||"").toUpperCase()!=="DRAFT")throw Error("Only the linked PayPal Sandbox draft can be sent.");
+   if(inv.invoice_number!=="INV-20261229-1C61CFEE"||Number(inv.total_amount)!==5||inv.paypal_invoice_id!=="INV2-JDSR-HWGK-CXBW-HUXC")throw Error("This send approval is limited to the exact $5 Sandbox test invoice.");
+   if(!confirm("Send the existing $5 invoice to the Sandbox buyer through PayPal? This is Sandbox only; it will not charge real money."))return;
+   const {data:{session}}=await db.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in again before sending the Sandbox invoice.");
+   const response=await fetch(URL+"/functions/v1/paypal-ops",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"send_existing_invoice",invoice_id:id})});
+   const result=await response.json();
+   if(!response.ok||!result.sent||!result.verified)throw Error(result.error||result.message||"PayPal did not verify the send.");
+   alert(result.message||"PayPal Sandbox invoice sent and verified.");
+  }else if(action==="paypal-draft"){
    if(inv.status!=="draft")throw Error("Only local draft invoices can be copied to PayPal.");
    if(inv.paypal_invoice_id)throw Error("This invoice is already linked to PayPal.");
    if(!confirm("Create this invoice as a PayPal Sandbox DRAFT? It will NOT be sent to the client."))return;
