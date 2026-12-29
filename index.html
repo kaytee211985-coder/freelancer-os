@@ -162,13 +162,14 @@ async function loadInvoices(){
   const canRemind=canPay;
   const reminderApproved=inv.last_reminder_approved_at&&(!inv.last_reminder_sent_at||inv.last_reminder_approved_at>inv.last_reminder_sent_at);
   let actions="";
+  if(inv.status==="draft"&&!inv.paypal_invoice_id)actions+='<button class="secondary" data-invoice-action="paypal-draft" data-id="'+esc(inv.id)+'">Create PayPal Sandbox draft</button>';
   if(inv.status==="draft")actions+='<button data-invoice-action="approve" data-id="'+esc(inv.id)+'">Approve invoice for sending</button>';
   if(inv.status==="approved")actions+='<button class="secondary" data-invoice-action="email" data-id="'+esc(inv.id)+'">Open approved invoice email</button><button data-invoice-action="sent" data-id="'+esc(inv.id)+'">Confirm invoice was sent</button>';
   if(inv.status==="draft"||inv.status==="approved")actions+='<button class="secondary" data-invoice-action="void" data-id="'+esc(inv.id)+'">Void draft</button>';
   if(canRemind&&!reminderApproved)actions+='<button class="secondary" data-invoice-action="approve-reminder" data-id="'+esc(inv.id)+'">Approve payment reminder</button>';
   if(canRemind&&reminderApproved)actions+='<button class="secondary" data-invoice-action="reminder-email" data-id="'+esc(inv.id)+'">Open approved reminder email</button><button data-invoice-action="reminder-sent" data-id="'+esc(inv.id)+'">Confirm reminder was sent</button>';
   const paymentForm=canPay?'<div class="notice"><b>Record received payment</b><label>Amount received (remaining '+invoiceMoney(balance,inv.currency)+')</label><input type="number" min="0.01" max="'+balance.toFixed(2)+'" step="0.01" data-payment-amount="'+esc(inv.id)+'" placeholder="0.00"><label>Received date</label><input type="date" data-payment-date="'+esc(inv.id)+'" value="'+new Date().toISOString().slice(0,10)+'"><label>Method</label><select data-payment-method="'+esc(inv.id)+'"><option value="bank_transfer">Bank transfer</option><option value="paypal">PayPal</option><option value="stripe">Stripe</option><option value="cash">Cash</option><option value="marketplace">Marketplace</option><option value="other">Other</option></select><label>Transaction/reference (optional but recommended)</label><input data-payment-reference="'+esc(inv.id)+'" placeholder="Transaction ID"><button data-invoice-action="payment" data-id="'+esc(inv.id)+'">Record payment received</button></div>':'';
-  return '<div class="item" data-invoice-card="'+esc(inv.id)+'"><b>'+esc(inv.invoice_number)+'</b> · '+esc(client.name||"Client")+'<p>'+esc(inv.description)+'</p><p class="muted">Project invoice · Issued '+esc(inv.issue_date)+(inv.due_date?' · Due '+esc(inv.due_date):' · No due date set')+'</p><p><b>'+invoiceMoney(inv.total_amount,inv.currency)+'</b> · Paid '+invoiceMoney(paid,inv.currency)+' · Balance <b>'+invoiceMoney(balance,inv.currency)+'</b></p><p class="muted">Status: '+state+'</p>'+ (inv.notes?'<p class="muted">Notes: '+esc(inv.notes)+'</p>':'')+(paymentRows?'<div class="notice"><b>Payment history</b>'+paymentRows+'</div>':'')+'<div>'+actions+'</div>'+paymentForm+'</div>';
+  return '<div class="item" data-invoice-card="'+esc(inv.id)+'"><b>'+esc(inv.invoice_number)+'</b> · '+esc(client.name||"Client")+'<p>'+esc(inv.description)+'</p><p class="muted">Project invoice · Issued '+esc(inv.issue_date)+(inv.due_date?' · Due '+esc(inv.due_date):' · No due date set')+'</p><p><b>'+invoiceMoney(inv.total_amount,inv.currency)+'</b> · Paid '+invoiceMoney(paid,inv.currency)+' · Balance <b>'+invoiceMoney(balance,inv.currency)+'</b></p><p class="muted">Status: '+state+'</p>'+(inv.paypal_invoice_id?'<p class="muted">PayPal Sandbox: '+esc(inv.paypal_status||"DRAFT")+' · '+esc(inv.paypal_invoice_id)+(inv.paypal_invoice_url?' · <a href="'+esc(inv.paypal_invoice_url)+'" target="_blank" rel="noopener">PayPal invoice</a>':'')+'</p>':'')+ (inv.notes?'<p class="muted">Notes: '+esc(inv.notes)+'</p>':'')+(paymentRows?'<div class="notice"><b>Payment history</b>'+paymentRows+'</div>':'')+'<div>'+actions+'</div>'+paymentForm+'</div>';
  }).join("")||"No invoices yet. An accepted project with a contract amount will generate a draft automatically.";
  if(pr.error)target.insertAdjacentHTML("afterbegin",'<p class="muted">Payment history could not be loaded: '+esc(pr.error.message)+'</p>');
 }
@@ -212,7 +213,17 @@ $("invoicelist").addEventListener("click",async event=>{
   const {data:payments,error:payError}=await db.from("payments").select("*").eq("invoice_id",id);if(payError)throw payError;
   const paid=(payments||[]).reduce((n,p)=>n+Number(p.amount),0),balance=Math.max(0,Number(inv.total_amount)-paid);
   const {data:client,error:clientError}=await db.from("clients").select("*").eq("id",inv.client_id).single();if(clientError)throw clientError;
-  if(action==="approve"){
+  if(action==="paypal-draft"){
+   if(inv.status!=="draft")throw Error("Only local draft invoices can be copied to PayPal.");
+   if(inv.paypal_invoice_id)throw Error("This invoice is already linked to PayPal.");
+   if(!confirm("Create this invoice as a PayPal Sandbox DRAFT? It will NOT be sent to the client."))return;
+   const {data:{session}}=await db.auth.getSession();
+   if(!session?.access_token)throw Error("Sign in again before creating the PayPal draft.");
+   const response=await fetch(URL+"/functions/v1/paypal-ops",{method:"POST",headers:{"Content-Type":"application/json","apikey":KEY,"Authorization":"Bearer "+session.access_token},body:JSON.stringify({action:"create_invoice_draft",invoice_id:id})});
+   const result=await response.json();
+   if(!response.ok||!result.created)throw Error(result.error||"PayPal draft creation failed.");
+   alert(result.message||"PayPal Sandbox draft created. Nothing was sent.");
+  }else if(action==="approve"){
    if(inv.status!=="draft")throw Error("Only draft invoices can be approved.");
    if(!confirm("Approve this invoice for sending? This does not send it."))return;
    const updated=await patchRow("invoices",id,{status:"approved",send_approved_at:new Date().toISOString()});if(!updated?.length)throw Error("Invoice approval was not saved.");
